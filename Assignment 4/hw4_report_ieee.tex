@@ -1,0 +1,213 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{array}
+\usepackage{cite}
+\usepackage{url}
+\usepackage[section]{placeins}
+\usepackage[caption=false,font=footnotesize]{subfig}
+
+\begin{document}
+
+\title{EEC 289Q HW4: Pulsar Classification with SVM and MLP}
+
+\author{
+\IEEEauthorblockN{Yuzhang Li}
+\IEEEauthorblockA{
+Department of Electrical and Computer Engineering\\
+University: University of California, Davis\\
+Email: yuzli@ucdavis.edu\\
+Instructor: Houman Homayoun
+}
+}
+
+\maketitle
+
+\begin{abstract}
+This report presents a reproducible HW4 submission in IEEE conference style using the provided pulsar dataset. The workflow includes exploratory analysis, train/test split with standardization, SVM hyperparameter study (manual sweep and GridSearchCV), 4-layer MLP tuning, and dropout-enhanced MLP evaluation. All reported values are traced to notebook outputs, including class imbalance statistics, cross-validation scores, and test metrics.
+\end{abstract}
+
+\begin{IEEEkeywords}
+SVM, multilayer perceptron, dropout, class imbalance, pulsar detection
+\end{IEEEkeywords}
+
+\section{Introduction}
+The HW4 notebook focuses on binary pulsar classification from \texttt{pulsar\_stars-1.csv}. The implemented scope includes data exploration, SVM optimization, and MLP comparison with and without dropout. The notebook also notes a Naive Bayes section in the original assignment that depends on an external Adult dataset, which is not included in the current directory.
+
+\section{Methodology}
+\subsection{Models}
+Three model families are evaluated:
+\begin{itemize}
+  \item SVM with manual kernel/$C$ sweep and GridSearchCV.
+  \item 4-layer feed-forward MLP (no dropout), tuned by GridSearchCV.
+  \item 4-layer feed-forward MLP with dropout rate 0.1, tuned by GridSearchCV.
+\end{itemize}
+For each model, test-set Precision, Recall, F1, and Accuracy are reported. ROC curves are generated for SVM and dropout-MLP, with AUC values annotated directly in the figure legends by the notebook runtime.
+
+\subsection{Experimental Setup}
+\begin{itemize}
+  \item Dataset: 17,898 samples, 8 numeric features, binary target.
+  \item Split: 80/20 train-test, stratified by class.
+  \item Random seed: 42.
+  \item Preprocessing: StandardScaler fitted on training set and applied to test set.
+  \item SVM CV: 5-fold GridSearchCV, 27 candidate settings.
+  \item MLP CV: 3-fold GridSearchCV (\texttt{scikeras} wrapper).
+\end{itemize}
+
+\section{Requirement Checklist and Traceability}
+\begin{table}[!t]
+\caption{HW4 Requirement Checklist from Available Materials}
+\label{tab:checklist}
+\centering
+\scriptsize
+\begin{tabular}{p{0.62\columnwidth}p{0.24\columnwidth}}
+\toprule
+Required item (from notebook/task scope) & Status \\
+\midrule
+EDA: class ratio, boxplots, histograms & \textbf{Satisfied} \\
+80/20 split with fixed seed and scaling & \textbf{Satisfied} \\
+SVM kernel/$C$ comparison and visualization & \textbf{Satisfied} \\
+SVM GridSearchCV and test evaluation & \textbf{Satisfied} \\
+4-layer MLP tuning and 100-epoch training curves & \textbf{Satisfied} \\
+Dropout MLP tuning and evaluation & \textbf{Satisfied} \\
+ROC/confusion-matrix based analysis & \textbf{Satisfied} \\
+Naive Bayes (Adult dataset) section from original HW & \textbf{Missing evidence} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results}
+\subsection{Data Characteristics and Imbalance}
+The dataset shape is $(17898, 9)$ (8 features + 1 label). Table~\ref{tab:imbalance} confirms severe class imbalance: class 1 (pulsar) is only 9.16\%. This motivates reporting Precision/Recall/F1 in addition to Accuracy.
+
+\begin{table}[!t]
+\caption{Class Distribution}
+\label{tab:imbalance}
+\centering
+\scriptsize
+\begin{tabular}{ccc}
+\toprule
+Class & Count & Percentage (\%) \\
+\midrule
+0 & 16259 & 90.84 \\
+1 & 1639 & 9.16 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\subfloat[Feature boxplots]{\includegraphics[width=0.48\linewidth]{figures_hw4/eda_boxplots.png}}
+\hfill
+\subfloat[Feature histograms]{\includegraphics[width=0.48\linewidth]{figures_hw4/eda_histograms.png}}
+\caption{EDA plots used to inspect outliers and feature distribution shape.}
+\label{fig:eda}
+\end{figure}
+
+\subsection{SVM Kernel and Hyperparameter Analysis}
+Manual sweep over \{linear, rbf, poly, sigmoid\} and $C\in\{1,10,100\}$ shows that RBF is best across tested $C$ values (Table~\ref{tab:svm_sweep}). Sigmoid underperforms significantly.
+
+\begin{table}[!t]
+\caption{Manual SVM Sweep Results}
+\label{tab:svm_sweep}
+\centering
+\scriptsize
+\begin{tabular}{lcc}
+\toprule
+Kernel & C & Accuracy \\
+\midrule
+rbf & 100 & 0.9813 \\
+rbf & 10 & 0.9810 \\
+rbf & 1 & 0.9807 \\
+linear & 100 & 0.9802 \\
+linear & 1 & 0.9799 \\
+linear & 10 & 0.9799 \\
+poly & 100 & 0.9799 \\
+poly & 10 & 0.9793 \\
+poly & 1 & 0.9779 \\
+sigmoid & 10 & 0.8774 \\
+sigmoid & 100 & 0.8774 \\
+sigmoid & 1 & 0.8771 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+GridSearchCV selects \texttt{\{kernel=rbf, C=10, gamma=scale\}} with CV score 0.9797. Test metrics are Accuracy 0.9810, Precision 0.9362, Recall 0.8506, and F1 0.8914.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.95\linewidth]{figures_hw4/svm_kernel_c_accuracy.png}
+\caption{SVM test accuracy across kernel and C combinations.}
+\label{fig:svm_kernel_c}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\subfloat[SVM confusion matrix]{\includegraphics[width=0.48\linewidth]{figures_hw4/svm_confusion_matrix.png}}
+\hfill
+\subfloat[SVM ROC curve (AUC shown in legend)]{\includegraphics[width=0.48\linewidth]{figures_hw4/svm_roc_curve.png}}
+\caption{SVM diagnostic plots from the same evaluated model.}
+\label{fig:svm_eval}
+\end{figure}
+
+\subsection{MLP Without vs With Dropout}
+The no-dropout MLP obtains best CV score 0.9799 with parameters \texttt{batch\_size=20, l1=l2=l3=16, optimizer=adam}. The dropout MLP (\texttt{dropout=0.1}) obtains best CV score 0.9800 with \texttt{batch\_size=10, l1=l2=l3=16, optimizer=adam}. Table~\ref{tab:mlp_compare} summarizes test performance.
+
+\begin{table}[!t]
+\caption{Model Comparison on Test Set}
+\label{tab:mlp_compare}
+\centering
+\scriptsize
+\begin{tabular}{lcccc}
+\toprule
+Model & Accuracy & Precision & Recall & F1 \\
+\midrule
+SVM (best grid) & 0.9810 & 0.9362 & 0.8506 & 0.8914 \\
+MLP (no dropout) & 0.9800 & 0.9136 & 0.8384 & 0.8744 \\
+MLP (dropout=0.1) & 0.9800 & 0.9156 & 0.8598 & 0.8868 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Dropout improves Recall and F1 over no-dropout MLP, indicating better positive-class detection under class imbalance. SVM still achieves the highest Precision and F1 overall in this run.
+
+\begin{figure}[!t]
+\centering
+\subfloat[MLP (no dropout) training curves]{\includegraphics[width=0.48\linewidth]{figures_hw4/mlp_training_curves.png}}
+\hfill
+\subfloat[MLP (dropout=0.1) training curves]{\includegraphics[width=0.48\linewidth]{figures_hw4/mlp_dropout_training_curves.png}}
+\caption{Training/validation dynamics for two MLP settings.}
+\label{fig:mlp_curves}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\subfloat[MLP no-dropout confusion matrix]{\includegraphics[width=0.48\linewidth]{figures_hw4/mlp_no_dropout_confusion_matrix.png}}
+\hfill
+\subfloat[Dropout-MLP confusion matrix]{\includegraphics[width=0.48\linewidth]{figures_hw4/mlp_dropout_confusion_matrix.png}}\\
+\subfloat[Dropout-MLP ROC curve (AUC shown in legend)]{\includegraphics[width=0.7\linewidth]{figures_hw4/mlp_dropout_roc_curve.png}}
+\caption{MLP evaluation figures used for comparative analysis.}
+\label{fig:mlp_eval}
+\end{figure}
+
+\section{Discussion}
+Three observations are central. First, the strong class imbalance (9.16\% positives) makes Accuracy alone insufficient; Recall and F1 provide more reliable evidence. Second, SVM with RBF kernel generalizes best and remains robust across nearby $C$ values, while sigmoid is unstable and underfits. Third, adding dropout to MLP improves Recall (0.8384 $\rightarrow$ 0.8598) and F1 (0.8744 $\rightarrow$ 0.8868), which is consistent with improved regularization and reduced overfitting in positive-class detection.
+
+Potential improvements include class-weighted loss, threshold tuning for Recall/Precision trade-off, and stratified repeated cross-validation. If the full HW requires Naive Bayes on Adult, that section should be added once the external dataset is provided.
+
+\section{Conclusion}
+This report provides a submission-ready IEEE-style write-up for HW4 based on available data and notebook outputs. Required SVM/MLP experiments are fully covered with traceable metrics and figures, and the final comparison shows that SVM (RBF) is the strongest model overall while dropout improves MLP robustness on the minority class.
+
+\begin{thebibliography}{1}
+\bibitem{sklearn}
+scikit-learn Developers, ``scikit-learn: Machine Learning in Python,'' [Online]. Available: \url{https://scikit-learn.org}
+
+\bibitem{tensorflow}
+TensorFlow Developers, ``TensorFlow,'' [Online]. Available: \url{https://www.tensorflow.org}
+
+\bibitem{htru2}
+R. J. Lyon, B. Stappers, S. Cooper, J. Brooke, and J. D. Knowles, ``Fifty Years of Pulsar Candidate Selection: From simple filters to a new principled real-time classification approach,'' \emph{MNRAS}, 2016.
+\end{thebibliography}
+
+\end{document}
